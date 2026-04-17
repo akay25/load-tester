@@ -1,9 +1,9 @@
 import sys
+from pathlib import Path
 
-sys.path.insert(0, "src")
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import os
-from pathlib import Path
 from fastapi import FastAPI, BackgroundTasks, HTTPException
 from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +13,6 @@ from typing import Optional
 from datetime import datetime
 
 # Local imports
-from .load_testing import run_load_test
 from .loaders.app_lifespan import app_lifespan
 from .models import LoadTest, TestMetrics
 
@@ -144,6 +143,8 @@ async def start_load_test(request: LoadTestRequest, background_tasks: Background
             reports_dir = os.getenv("REPORTS_DIR", "./reports")
             unique_html_report = f"locust_report_{test_id}.html"
             unique_csv_prefix = f"locust_results_{test_id}"
+
+            from .load_testing import run_load_test
 
             results = run_load_test(
                 url=request.url,

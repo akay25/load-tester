@@ -11,27 +11,30 @@ import os
 import time
 from pathlib import Path
 from urllib.parse import urlparse
-from locust import HttpUser, task, between
-from locust.env import Environment
 
 
-class APIUser(HttpUser):
-    """User class that simulates API requests to the target URL."""
+def get_api_user_class(HttpUser, task, between):
+    """Helper to define the APIUser class dynamically."""
 
-    wait_time = between(0.5, 2.0)  # Random wait between requests
+    class APIUser(HttpUser):
+        """User class that simulates API requests to the target URL."""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.target_path = getattr(self.environment, "target_path", "/")
+        wait_time = between(0.5, 2.0)
 
-    @task
-    def get_request(self):
-        """Make a GET request to the target endpoint."""
-        with self.client.get(self.target_path, catch_response=True) as response:
-            if response.status_code == 200:
-                response.success()
-            else:
-                response.failure(f"Got status code {response.status_code}")
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.target_path = getattr(self.environment, "target_path", "/")
+
+        @task
+        def get_request(self):
+            """Make a GET request to the target endpoint."""
+            with self.client.get(self.target_path, catch_response=True) as response:
+                if response.status_code == 200:
+                    response.success()
+                else:
+                    response.failure(f"Got status code {response.status_code}")
+
+    return APIUser
 
 
 def export_csv(stats, filename):
@@ -472,6 +475,20 @@ def run_load_test(
 
     # Reconstruct base URL (host)
     base_url = f"{parsed_url.scheme}://{parsed_url.netloc}"
+
+    try:
+        from gevent import monkey as _monkey
+
+        if not _monkey.is_module_patched("socket"):
+            _monkey.patch_all(ssl=False)
+    except Exception:
+        pass
+
+    # Local import to avoid gevent monkey-patching on startup
+    from locust import HttpUser, task, between
+    from locust.env import Environment
+
+    APIUser = get_api_user_class(HttpUser, task, between)
 
     # Create a minimal options object
     class MinimalOptions:
